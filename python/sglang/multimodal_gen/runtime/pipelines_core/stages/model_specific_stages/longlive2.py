@@ -155,6 +155,27 @@ class LongLive2LatentPreparationStage(LatentPreparationStage):
 
 
 class LongLive2CausalDenoisingStage(CausalDMDDenoisingStage):
+    def _supports_qvg_kv_cache_quantization(self) -> bool:
+        return True
+
+    def _supports_varq_kv_cache_quantization(self) -> bool:
+        return True
+
+    def _initialize_causal_caches(self, *args, kv_cache_kwargs=None, **kwargs):
+        # A single prompt uses the fixed sliding window shared with LingBot.
+        # Multi-shot requests pin a global sink, which neither packed cache
+        # can represent; reject that before allocation rather than falling
+        # through to the generic "global sinks" error.
+        if kv_cache_kwargs and kv_cache_kwargs.get("global_sink_tokens", 0) > 0:
+            raise ValueError(
+                "LongLive2 multi-shot sink requests are not supported by "
+                "packed KV-cache quantization; use a single prompt or disable "
+                "KV-cache quantization"
+            )
+        return super()._initialize_causal_caches(
+            *args, kv_cache_kwargs=kv_cache_kwargs, **kwargs
+        )
+
     def __init__(self, transformer, scheduler) -> None:
         super().__init__(transformer, scheduler)
         self._rope_temporal_offset = 0.0
@@ -169,6 +190,7 @@ class LongLive2CausalDenoisingStage(CausalDMDDenoisingStage):
 
     @torch.no_grad()
     def forward(self, batch: Req, server_args: ServerArgs) -> Req:
+        self._apply_causal_cache_overrides(batch, server_args)
         return self._forward_one_shot_common(
             batch, server_args, use_cfg=self._use_cfg(batch)
         )

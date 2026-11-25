@@ -74,10 +74,12 @@ for installation, storage policy, tuning options, memory/latency tradeoffs, and
 current limitations.
 
 <Warning>
-QVG KV-cache quantization currently supports only the LingBot realtime
-sliding-window-and-sink path. It does not apply to Cosmos-Dreams, HY-Nomas,
-SANA-WM realtime, LongLive 2.0
-pinned sinks, global sinks, or dynamically growing caches.
+QVG and VAR-Q KV-cache quantization support the fixed sliding-window
+causal cache used by LingBot realtime and single-prompt LongLive 2.0,
+including Ulysses sequence sharding. They do not apply to LongLive 2.0
+multi-shot requests (those pin a global sink), Cosmos-Dreams, HY-Nomas,
+SANA-WM realtime, pinned sinks, global sinks, or dynamically growing
+caches.
 </Warning>
 
 ## Deployment Considerations

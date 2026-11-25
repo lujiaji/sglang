@@ -305,5 +305,49 @@ class TestPackedQuantMemory(unittest.TestCase):
         self.assertLess(mse, 1.0, "int4 reconstruction error too large")
 
 
+class TestLongLive2QuantSupport(unittest.TestCase):
+    def _stage(self):
+        from sglang.multimodal_gen.runtime.pipelines_core.stages.model_specific_stages.longlive2 import (
+            LongLive2CausalDenoisingStage,
+        )
+
+        stage = LongLive2CausalDenoisingStage.__new__(LongLive2CausalDenoisingStage)
+        stage._kv_quant_args = QVGKVQuantArgs()
+        stage._varq_quant_args = VARQKVQuantArgs.from_dict({"kv_cache_varq": "int4"})
+        return stage
+
+    def test_single_prompt_reaches_shared_allocator(self):
+        stage = self._stage()
+        self.assertTrue(stage._supports_varq_kv_cache_quantization())
+        self.assertTrue(stage._supports_qvg_kv_cache_quantization())
+        with patch.object(
+            type(stage).__bases__[0], "_initialize_causal_caches"
+        ) as shared:
+            stage._initialize_causal_caches(
+                batch_size=1,
+                max_text_len=4,
+                dtype=torch.float32,
+                device=torch.device("cpu"),
+            )
+        shared.assert_called_once()
+
+    def test_multi_shot_sink_is_rejected_before_allocation(self):
+        stage = self._stage()
+        with (
+            patch.object(
+                type(stage).__bases__[0], "_initialize_causal_caches"
+            ) as shared,
+            self.assertRaisesRegex(ValueError, "multi-shot sink"),
+        ):
+            stage._initialize_causal_caches(
+                batch_size=1,
+                max_text_len=4,
+                dtype=torch.float32,
+                device=torch.device("cpu"),
+                kv_cache_kwargs={"global_sink_tokens": 1560},
+            )
+        shared.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

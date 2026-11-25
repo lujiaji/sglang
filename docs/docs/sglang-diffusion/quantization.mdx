@@ -330,9 +330,11 @@ quantization error. These measurements are configuration-specific; benchmark
 memory, latency, temporal consistency, identity stability, and motion quality
 on the intended session length. Start with int4 unless capacity requires int2.
 
-The current implementation is limited to the LingBot realtime
-sliding-window-and-sink path, including Ulysses sequence sharding. It does not
-support LongLive2 pinned sinks, global sinks, or dynamically growing caches.
+The current implementation supports the fixed sliding-window causal cache
+used by the LingBot realtime path and by single-prompt LongLive 2.0,
+including Ulysses sequence sharding. It does not support LongLive 2.0
+multi-shot requests, which pin a global sink, nor pinned sinks, global
+sinks, or dynamically growing caches.
 
 ### Tuning Options
 
